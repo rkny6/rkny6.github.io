@@ -1,0 +1,33 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { render } from 'astro:content';
+import Layout from '@/components/Layout.astro';
+import ToolDetailView from '@/views/ToolDetailView.astro';
+import { getTools, getToolTranslation, toolSlug } from '@/lib/tools';
+import { localizedPath } from '@/i18n/config';
+
+export const getStaticPaths = (async () => {
+  const entries = await getTools('zh');
+  return entries.map((tool) => ({ params: { slug: toolSlug(tool) }, props: { tool } }));
+}) satisfies GetStaticPaths;
+
+const { tool } = Astro.props;
+const { Content } = await render(tool);
+const translation = await getToolTranslation(tool);
+const altLangPath = translation
+  ? localizedPath('en', `/tools/${toolSlug(tool)}`)
+  : localizedPath('en', '/tools');
+---
+
+<Layout
+  lang="zh"
+  titleKey="meta.tools"
+  rawTitle={tool.data.seoTitle ?? tool.data.title}
+  description={tool.data.description}
+  keywords={tool.data.keywords}
+  altLangPath={altLangPath}
+>
+  <ToolDetailView lang="zh" tool={tool}>
+    <Content />
+  </ToolDetailView>
+</Layout>

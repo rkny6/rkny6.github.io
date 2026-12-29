@@ -14,6 +14,8 @@ interface Props {
   descriptionKey?: UIKey;
   /** Raw description string, used instead of descriptionKey for dynamic pages. */
   description?: string;
+  /** Optional SEO keywords rendered as a meta keywords tag. */
+  keywords?: string[];
   /** Override the title with a raw string (blog/project detail pages). */
   rawTitle?: string;
   /** Pathname of the same page in the other language, if one exists. */
@@ -29,6 +31,7 @@ const {
   titleKey,
   descriptionKey,
   description,
+  keywords,
   rawTitle,
   altLangPath,
   ogType = 'website',
@@ -69,6 +72,7 @@ const ogImage = new URL(`${base}/favicon.svg`, Astro.site).href;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={metaDescription} />
+    {keywords && keywords.length > 0 && <meta name="keywords" content={keywords.join(', ')} />}
     <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow'} />
     <link rel="canonical" href={canonical} />
 

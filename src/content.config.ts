@@ -50,4 +50,31 @@ const projects = defineCollection({
   }),
 });
 
-export const collections = { blog, projects };
+/**
+ * Small interactive tools live in src/content/tools/{en,zh}/<slug>.mdx.
+ * Matching file names represent translated versions of the same tool.
+ */
+const tools = defineCollection({
+  loader: glob({ base: './src/content/tools', pattern: '**/*.{md,mdx}' }),
+  schema: z.object({
+    title: z.string(),
+    /** Optional SEO-optimized override for the <title> tag on the detail page. */
+    seoTitle: z.string().optional(),
+    description: z.string(),
+    /** SEO keywords: rendered as meta keywords and included in JSON-LD. */
+    keywords: z.array(z.string()).default([]),
+    /** Optional paid-version promo shown under the demo (e.g. Gumroad link). */
+    promo: z
+      .object({
+        url: z.string().url(),
+        title: z.string(),
+        text: z.string(),
+        cta: z.string(),
+      })
+      .optional(),
+    demoPath: z.string().optional(),
+    draft: z.boolean().default(false),
+  }),
+});
+
+export const collections = { blog, projects, tools };

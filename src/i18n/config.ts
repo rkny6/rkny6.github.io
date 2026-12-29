@@ -32,13 +32,13 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 /**
  * Build a localized path. English lives at the site root, Chinese under /zh.
  * The result is prefixed with the site base so it works on GitHub Pages.
- *   localizedPath('en', '/blog')  -> '/blog'
- *   localizedPath('zh', '/blog')  -> '/zh/blog'
+ *   localizedPath('en', '/blog')  -> '/blog/'
+ *   localizedPath('zh', '/blog')  -> '/zh/blog/'
  */
 export function localizedPath(lang: Locale, path: string): string {
   const clean = path === '/' || path === '' ? '' : path.startsWith('/') ? path : `/${path}`;
   const localized = lang === DEFAULT_LOCALE ? clean : `/zh${clean}`;
-  const root = localized === '' ? '/' : localized;
+  const root = localized === '' ? '/' : `${localized.replace(/\/$/, '')}/`;
   return `${BASE}${root}`;
 }
 

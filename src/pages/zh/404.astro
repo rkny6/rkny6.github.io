@@ -1,0 +1,26 @@
+---
+import Layout from '@/components/Layout.astro';
+import { localizedPath } from '@/i18n/config';
+import Window from '@/components/Window.astro';
+---
+
+<Layout
+  lang="zh"
+  titleKey="meta.home"
+  rawTitle="404 — 页面不存在"
+  description="找不到此页面。"
+  altLangPath="/404.html"
+  noindex
+>
+  <div class="wrap page" style="padding-block: var(--sp-8)">
+    <Window title="404" heading class="fade-in">
+      <div style="text-align: center; padding-block: var(--sp-6)">
+        <h2 style="text-transform: none;">找不到这个页面。</h2>
+        <p class="muted">链接可能已失效，或者页面已经移除。</p>
+        <p style="margin-top: var(--sp-6)">
+          <a class="btn" href={localizedPath('zh', '/')}>返回首页</a>
+        </p>
+      </div>
+    </Window>
+  </div>
+</Layout>

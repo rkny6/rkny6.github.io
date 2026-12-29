@@ -1,0 +1,30 @@
+---
+import type { Locale } from '@/i18n/config';
+import { localizedPath } from '@/i18n/config';
+import { t } from '@/i18n';
+import { getTools, toolSlug } from '@/lib/tools';
+import Window from '@/components/Window.astro';
+
+interface Props {
+  lang: Locale;
+}
+
+const { lang } = Astro.props;
+const tools = await getTools(lang);
+---
+
+<div class="wrap page">
+  <Window title={t(lang, 'tools.title')} heading class="fade-in">
+    <p class="muted measure" style="margin-bottom: var(--sp-6)">{t(lang, 'tools.intro')}</p>
+    <ul class="project-list">
+      {tools.map((tool) => (
+        <li>
+          <article class="project-row">
+            <h2><a href={localizedPath(lang, `/tools/${toolSlug(tool)}`)}>{tool.data.title}</a></h2>
+            <p class="desc">{tool.data.description}</p>
+          </article>
+        </li>
+      ))}
+    </ul>
+  </Window>
+</div>

@@ -12,6 +12,7 @@ export const ui = {
     'nav.home': 'Home',
     'nav.about': 'About',
     'nav.projects': 'Projects',
+    'nav.tools': 'Tools',
     'nav.blog': 'Blog',
     'nav.now': 'Now',
     'nav.contact': 'Contact',
@@ -31,12 +32,14 @@ export const ui = {
     'meta.home': 'Home',
     'meta.about': 'About',
     'meta.projects': 'Projects',
+    'meta.tools': 'Tools',
     'meta.blog': 'Writing',
     'meta.now': 'Now',
     'meta.contact': 'Contact',
     'meta.ask': 'Ask box',
     'meta.projects.desc':
       'Open-source libraries, small products, experiments and tools I have built.',
+    'meta.tools.desc': 'Interactive tools and visual experiments made by rkny6.',
     'meta.blog.desc': 'Notes on software, architecture and building things alone.',
     'meta.about.desc': 'Who I am, what I care about and the tools I use.',
     'meta.now.desc': 'A snapshot of what I am focused on these days.',
@@ -95,6 +98,12 @@ export const ui = {
     'projects.category': 'Category',
     'projects.tech': 'Built with',
     'projects.empty': 'Nothing in this category yet — check back soon.',
+
+    // -- Tools ---------------------------------------------------------------
+    'tools.title': 'Tools',
+    'tools.intro': 'Small interactive tools and visual experiments I have made.',
+    'tools.back': 'Back to tools',
+    'tools.openDemo': 'Open demo in a new tab',
 
     // -- Blog ----------------------------------------------------------------
     'blog.title': 'Writing',
@@ -167,6 +176,7 @@ export const ui = {
     'nav.home': '首页',
     'nav.about': '关于',
     'nav.projects': '项目',
+    'nav.tools': '工具',
     'nav.blog': '文章',
     'nav.now': '现状',
     'nav.contact': '联系',
@@ -185,11 +195,13 @@ export const ui = {
     'meta.home': '首页',
     'meta.about': '关于',
     'meta.projects': '项目',
+    'meta.tools': '工具',
     'meta.blog': '文章',
     'meta.now': '现状',
     'meta.contact': '联系',
     'meta.ask': '提问箱',
     'meta.projects.desc': '我写的开源库、小产品、实验和工具。',
+    'meta.tools.desc': 'rkny6 制作的交互式小工具与视觉实验。',
     'meta.blog.desc': '关于软件、架构与独立开发的笔记。',
     'meta.about.desc': '我是谁、关心什么、用什么工具。',
     'meta.now.desc': '最近一段时间我在做什么。',
@@ -247,6 +259,12 @@ export const ui = {
     'projects.category': '分类',
     'projects.tech': '技术栈',
     'projects.empty': '这个分类暂时还没有内容 —— 稍后再来。',
+
+    // -- 工具 ----------------------------------------------------------------
+    'tools.title': '工具',
+    'tools.intro': '我制作的一些交互式小工具与视觉实验。',
+    'tools.back': '返回工具列表',
+    'tools.openDemo': '在新标签页打开演示',
 
     // -- 文章 ----------------------------------------------------------------
     'blog.title': '文章',

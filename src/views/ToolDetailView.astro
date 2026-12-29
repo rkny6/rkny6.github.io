@@ -1,0 +1,121 @@
+---
+import type { Locale } from '@/i18n/config';
+import { localizedPath } from '@/i18n/config';
+import { t } from '@/i18n';
+import type { ToolEntry } from '@/lib/tools';
+import { toolSlug } from '@/lib/tools';
+import Window from '@/components/Window.astro';
+
+interface Props {
+  lang: Locale;
+  tool: ToolEntry;
+}
+
+const { lang, tool } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const demoUrl = tool.data.demoPath ? `${base}${tool.data.demoPath}` : undefined;
+const promo = tool.data.promo;
+const pageUrl = new URL(localizedPath(lang, `/tools/${toolSlug(tool)}`), Astro.site).href;
+const demoAbsUrl = demoUrl ? new URL(demoUrl, Astro.site).href : undefined;
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: tool.data.title,
+  description: tool.data.description,
+  url: pageUrl,
+  applicationCategory: 'WebApplication',
+  browserRequirements: 'Requires JavaScript and WebGL',
+  operatingSystem: 'Any (web browser)',
+  keywords: tool.data.keywords.join(', '),
+  isAccessibleForFree: true,
+  inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+  ...(demoAbsUrl ? { featureList: `Interactive ${tool.data.title} demo` } : {}),
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  author: { '@type': 'Person', name: 'rkny6', url: 'https://rkny6.github.io' },
+};
+---
+
+<div class="wrap page">
+  <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+  <Window title={t(lang, 'tools.title')} class="fade-in">
+    <p style="margin-bottom: var(--sp-6)">
+      <a class="back-link" href={localizedPath(lang, '/tools')}>{t(lang, 'tools.back')}</a>
+    </p>
+
+    <article class="measure">
+      <header>
+        <h1>{tool.data.title}</h1>
+        <p class="lede">{tool.data.description}</p>
+      </header>
+
+      {demoUrl && (
+        <section class="section" aria-label={tool.data.title}>
+          <iframe
+            class="tool-demo"
+            src={demoUrl}
+            title={tool.data.title}
+            loading="eager"
+          />
+          <p class="form-note">
+            <a href={demoUrl} target="_blank" rel="noopener noreferrer">{t(lang, 'tools.openDemo')}</a>
+          </p>
+        </section>
+      )}
+
+      {promo && (
+        <aside class="promo" aria-label={promo.title}>
+          <div class="promo-body">
+            <h2 class="promo-title">{promo.title}</h2>
+            <p class="promo-text">{promo.text}</p>
+          </div>
+          <a class="btn btn-primary promo-cta" href={promo.url} target="_blank" rel="noopener noreferrer sponsored">
+            {promo.cta}
+          </a>
+        </aside>
+      )}
+
+      <section class="section prose">
+        <slot />
+      </section>
+    </article>
+  </Window>
+</div>
+
+<style>
+  .tool-demo {
+    display: block;
+    width: 100%;
+    height: min(940px, 115vh);
+    border: 0;
+    background: #170b26;
+  }
+
+  .promo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    margin-block: var(--sp-5) var(--sp-6);
+    padding: var(--sp-4) var(--sp-5);
+    border: var(--border);
+    background: var(--surface);
+    box-shadow: 3px 3px 0 var(--shadow);
+  }
+
+  .promo-title {
+    margin: 0 0 var(--sp-1);
+    font-size: var(--text-md);
+  }
+
+  .promo-text {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: var(--text-sm);
+  }
+
+  .promo-cta {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+</style>

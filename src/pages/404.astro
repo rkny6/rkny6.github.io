@@ -4,7 +4,14 @@ import { localizedPath } from '@/i18n/config';
 import Window from '@/components/Window.astro';
 ---
 
-<Layout lang="en" titleKey="meta.home" rawTitle="404 — Not found" description="This page does not exist." noindex>
+<Layout
+  lang="en"
+  titleKey="meta.home"
+  rawTitle="404 — Not found"
+  description="This page does not exist."
+  altLangPath={localizedPath('zh', '/404')}
+  noindex
+>
   <div class="wrap page" style="padding-block: var(--sp-8)">
     <Window title="404" heading class="fade-in" >
       <div style="text-align: center; padding-block: var(--sp-6)">

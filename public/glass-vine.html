@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glass Vine</title>
+<meta name="description" content="Grow an iridescent glass flower vine from any number. Drag to rotate, pick a palette, export a PNG — generative art made with three.js, right in your browser.">
+<meta property="og:title" content="Glass Vine">
+<meta property="og:description" content="Grow an iridescent glass flower vine from any number. Generative art made with three.js, right in your browser.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Glass Vine">
+<meta name="twitter:description" content="Grow an iridescent glass flower vine from any number. Generative art made with three.js, right in your browser.">
+<style>
+:root{color-scheme:light;box-sizing:border-box}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  color:#2b2670;font:14px system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  display:flex;flex-direction:column;overflow:hidden;position:relative;
+  background:#fff;
+}
+#stage{flex:1;min-height:0;touch-action:none;cursor:grab;position:relative;z-index:1}
+#stage:active{cursor:grabbing}
+canvas{display:block}
+#title{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:22px;z-index:2;pointer-events:none;user-select:none}
+#title h1{margin:0;font-size:11px;font-weight:500;letter-spacing:.2em;color:#777}
+#title p{margin:4px 0 0;font-size:11px;letter-spacing:.18em;color:#8a84c4}
+#shadow{position:absolute;left:50%;bottom:96px;width:min(46vw,380px);height:44px;z-index:0;pointer-events:none;
+  transform:translateX(-50%);border-radius:50%;filter:blur(14px);
+  background:radial-gradient(50% 50% at 50% 50%,rgba(70,55,160,.30),rgba(70,55,160,0) 70%)}
+#ui{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;
+  margin:0 auto calc(12px + env(safe-area-inset-bottom,0px));padding:10px 16px;max-width:min(96vw,880px);
+  background:rgba(255,255,255,.62);border:1px solid rgba(160,150,240,.45);border-radius:22px;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 34px rgba(80,65,180,.12)}
+#ui label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:#453d96}
+input,button,select{font:inherit;color:inherit;background:rgba(255,255,255,.85);border:1px solid #b9b4f0;border-radius:99px;padding:6px 13px}
+button{cursor:pointer;transition:background .15s,transform .15s}
+button:hover{background:#efeaff}
+button:active{transform:scale(.97)}
+#seed{width:7.5em;text-align:center}
+input[type=range]{padding:0;border:0;width:7em;vertical-align:middle;accent-color:#6a4fe0;background:transparent}
+input[type=checkbox]{accent-color:#6a4fe0;width:15px;height:15px}
+#palettes{display:inline-flex;gap:6px;align-items:center}
+input[type=color]{width:28px;height:28px;padding:2px;border-radius:50%;cursor:pointer}
+.swatch{width:22px;height:22px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.9);
+  box-shadow:0 0 0 1px rgba(140,130,220,.55),0 2px 6px rgba(80,65,180,.25)}
+.swatch[aria-pressed="true"]{box-shadow:0 0 0 2px #6a4fe0,0 2px 8px rgba(80,65,180,.35)}
+@media (max-width:640px){#title h1{font-size:14px}input[type=range]{width:5.2em}#shadow{bottom:150px}}
+#license{position:relative;z-index:2;margin:0 auto 4px;padding:0 16px;max-width:min(96vw,880px);text-align:center;font-size:11px;color:#8a84c4;user-select:none}
+</style>
+</head>
+<body>
+<div id="title"><h1>GLASS VINE</h1></div>
+<div id="license" hidden><b>License / 授权条款:</b> for personal use only — do not redistribute, resell, or use commercially without permission. 仅供个人使用 —— 未经许可请勿二次分发、转售或用于商业用途。</div>
+<div id="shadow" hidden></div>
+<div id="stage"></div>
+<div id="ui">
+  <span id="palettes" role="group" aria-label="Palette"></span>
+  <label>Center <input type="color" id="cBase" value="#ffd1dc"></label>
+  <label>Petals <input type="color" id="cTip" value="#8a5cff"></label>
+  <label>Leaves <input type="color" id="cLeaf" value="#2f8f7a"></label>
+  <label for="seed">seed</label><input id="seed" inputmode="numeric" value="666">
+  <button id="rand" type="button">Grow a new one</button>
+  <label>Bloom <select id="bloom">
+    <option value="mix" selected>Mixed</option><option value="camellia">Camellia</option>
+    <option value="lily">Lily</option><option value="bell">Bell</option>
+    <option value="star">Star</option><option value="half">Half open</option>
+    <option value="cluster">Cluster</option></select></label>
+  <label>Flowers <input id="num" type="range" min="1" max="14" value="7"></label>
+  <label>Spacing <input id="gap" type="range" min="0" max="1.4" step="0.05" value="0.9"></label>
+  <label>Twist <input id="twist" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+  <label>Lushness <input id="lush" type="range" min="0" max="1" step="0.01" value="0.3"></label>
+  <label>Iridescence <input id="iri" type="range" min="0" max="1" step="0.01" value="0.6"></label>
+  <label><input id="candy" type="checkbox" checked> Candy wrapper</label>
+  <label>Crinkle size <input id="cSize" type="range" min="0.4" max="3" step="0.05" value="1"></label>
+  <label>Wrapper strength <input id="cStr" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+  <label>Glitter amount <input id="gNum" type="range" min="0" max="5000" step="50" value="1500"></label>
+  <label>Glitter size <input id="gSize" type="range" min="0.4" max="2.5" step="0.05" value="1"></label>
+  <label>Twinkle speed <input id="gSpeed" type="range" min="0" max="3" step="0.05" value="1"></label>
+  <label><input id="low" type="checkbox"> Low poly</label>
+  <label>Fold angle <input id="bend" type="range" min="10" max="60" step="1" value="28"></label>
+  <button id="save" type="button">Save image</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const stage=document.getElementById('stage'),input=document.getElementById('seed');
+document.getElementById('license').hidden=false;
+const $=id=>document.getElementById(id);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+
+/* ---------- palettes: two anchors (base/tip) + supporting glass colours ---------- */
+const PALETTES={
+  custom:{name:'Custom',base:'#ffd1dc',tip:'#8a5cff',edge:'#c4adff',accent:'#e297ee',
+    leafA:'#2f8f7a',leafB:'#9be0c8',stem:'#216555',stemPale:'#72b8a5',gold:'#ffd58a',berry:'#6a45c4'},
+  wisteria:{name:'Wisteria',base:'#ff7ac0',tip:'#3d3ee0',edge:'#9a86ff',accent:'#ff9e6b',
+    leafA:'#2f6fd0',leafB:'#74d8cc',stem:'#4330b8',stemPale:'#8a7ae8',gold:'#ffb84d',berry:'#5a2fd0'},
+  porcelain:{name:'Porcelain',base:'#e3ecff',tip:'#1d4ed8',edge:'#7fb0ff',accent:'#57c8e8',
+    leafA:'#1f7a8c',leafB:'#7fe0d0',stem:'#2440a0',stemPale:'#6f97e8',gold:'#f5c86b',berry:'#1d3fae'},
+  sakura:{name:'Sakura',base:'#fff0f5',tip:'#ff5f9e',edge:'#ffb3d1',accent:'#ff9e7a',
+    leafA:'#3f9e6b',leafB:'#a8e6b0',stem:'#8a4a7a',stemPale:'#d88ab8',gold:'#ffd166',berry:'#c22f6e'},
+  soda:{name:'Mint soda',base:'#eafff5',tip:'#0ea89a',edge:'#7fe8d8',accent:'#ff8a7a',
+    leafA:'#1f8f7a',leafB:'#8fe8c8',stem:'#147d74',stemPale:'#5fc8b8',gold:'#ffb84d',berry:'#0e7a8f'}
+};
+let paletteKey='wisteria';
+const pal=()=>{const p=PALETTES[paletteKey],o={};for(const k in p)o[k]=k==='name'?p[k]:new THREE.Color(p[k]);return o};
+
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true})}
+catch(e){stage.textContent='WebGL is not available. Please try another browser.'}
+if(renderer){
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,.1,80);
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const col=h=>new THREE.Color(h);
+const mix=(a,b,t)=>a.clone().lerp(b,t);
+let low=false;
+
+/* ---------- glass shader: fresnel thin-film + two lights + travelling sheen ---------- */
+const mat=new THREE.ShaderMaterial({
+  uniforms:{low:{value:0},time:{value:0},iri:{value:.6},candy:{value:1},cSize:{value:1},cStr:{value:.8}},
+  transparent:true,depthWrite:false,side:THREE.DoubleSide,
+  vertexShader:`attribute vec4 tint;varying vec4 c;varying vec3 n,e;varying vec2 vUv;varying float vD;
+    void main(){vec4 m=modelViewMatrix*vec4(position,1.);c=tint;n=normalMatrix*normal;e=-m.xyz;vUv=uv;vD=(viewMatrix*vec4(0.,0.,0.,1.)).z-m.z;
+    gl_Position=projectionMatrix*m;}`,
+  fragmentShader:`uniform float low;uniform float time;uniform float iri;uniform float candy;uniform float cSize;uniform float cStr;
+    vec2 h2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453);}varying vec4 c;varying vec3 n,e;varying vec2 vUv;varying float vD;
+    void main(){vec3 N=normalize(n),E=normalize(e);if(dot(N,E)<0.)N=-N;
+    float ndv=clamp(dot(N,E),0.,1.);
+    float f=pow(1.-ndv,2.2);
+    vec3 film=.5+.5*cos(6.283*(f*1.35+time*.015+vec3(0.,.33,.67)));
+    vec3 colr=mix(c.rgb,film,f*.34);
+    vec3 pearl=.55+.45*cos(6.283*(f*1.6+vUv.y*.8+N.x*.45+N.y*.25+time*.03+vec3(0.,.33,.67)));
+    colr=mix(colr,pearl,iri*(.35+.6*f));
+    vec3 L1=normalize(vec3(-.5,.75,.55)),L2=normalize(vec3(.65,-.25,.45));
+    float s1=pow(max(dot(N,normalize(E+L1)),0.),70.);
+    float s2=pow(max(dot(N,normalize(E+L2)),0.),36.);
+    float sheen=pow(max(0.,1.-abs(N.x*.85+N.y*.35-sin(time*.22)*.28)),6.)*.10;
+    colr*=mix(.88+.30*max(dot(N,L1),0.),.58+.70*abs(dot(N,L1)),low);
+    colr=mix(colr,vec3(1.),clamp(s1+s2*.45+sheen,0.,1.));
+    float a=clamp(c.a*(.58+f*1.25)+s1*.55+s2*.18,0.,.96);
+    float silk=pow(.5+.5*sin(vUv.x*110.+sin(vUv.y*5.)*4.),10.)*(1.-low);
+    colr=mix(colr,c.rgb*.72,silk*.45);a=min(a+silk*.13,.96);
+    if(candy>.5){
+      vec3 c0=colr;float a0=a;
+      vec2 g=vUv*vec2(4.,6.)/cSize,ig=floor(g),fg=fract(g),cell=vec2(0.);float d1=9.,d2=9.;
+      for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+        vec2 o=vec2(float(x),float(y)),r=o+h2(ig+o)-fg;float d=length(r);
+        if(d<d1){d2=d1;d1=d;cell=ig+o;}else if(d<d2)d2=d;
+      }
+      vec3 N2=normalize(N+vec3(h2(cell)-.5,h2(cell+7.).x-.5)*.8);
+      float k=1.-clamp(abs(dot(N2,E)),0.,1.);
+      vec3 wrap=.6+.4*cos(6.283*(k*1.5+d1*.25+vUv.y*.5+time*.02+vec3(0.,.33,.67)));
+      float crease=1.-smoothstep(0.,.07,d2-d1);
+      float glint=pow(max(dot(N2,normalize(E+L1)),0.),24.)+.6*pow(max(dot(N2,normalize(E+L2)),0.),24.);
+      colr=mix(c.rgb,wrap,.35+.55*iri);
+      colr=mix(colr,vec3(1.),clamp(glint*.8+crease*.35,0.,1.));
+      a=clamp(c.a*.75+k*.4+crease*.12+glint*.4,0.,.92);
+      colr=mix(c0,colr,cStr);a=mix(a0,a,cStr);
+    }
+    float far=smoothstep(-.4,2.2,vD);
+    colr=mix(colr,vec3(.87,.88,.98),far*.6);a*=1.-far*.45;
+    gl_FragColor=vec4(colr,a);}`});
+
+const vine=new THREE.Group();scene.add(vine);
+const dustGroup=new THREE.Group();scene.add(dustGroup);
+
+/* ---------- seeded rng (structure stream + decoration stream) ---------- */
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+let rnd=rng(666);
+const R=(a,b)=>a+rnd()*(b-a);
+const pick=arr=>arr[Math.floor(rnd()*arr.length)];
+
+/* ---------- geometry helpers ---------- */
+function tintGeo(g,fn){
+  const uv=g.attributes.uv,a=new Float32Array(uv.count*4);
+  for(let i=0;i<uv.count;i++){
+    const [c,o]=fn(uv.getX(i)*2-1,uv.getY(i));
+    a.set([c.r,c.g,c.b,o],i*4);
+  }
+  g.setAttribute('tint',new THREE.BufferAttribute(a,4));
+}
+function mesh(g,parent,order){
+  if(low){g=g.toNonIndexed();g.computeVertexNormals()}
+  const m=new THREE.Mesh(g,mat);m.renderOrder=order||0;parent.add(m);return m;
+}
+/* parametric surface: fn(u,v) u in -1..1, v in 0..1 ; tintFn(u,v) -> [Color, alpha] */
+function surface(parent,fn,tintFn,sx,sy,order){
+  if(low){sx=Math.min(sx,5);sy=Math.min(sy,5)}
+  const g=new THREE.PlaneGeometry(1,1,sx,sy),p=g.attributes.position,uv=g.attributes.uv;
+  for(let i=0;i<p.count;i++){
+    const q=fn(uv.getX(i)*2-1,uv.getY(i));
+    p.setXYZ(i,q.x,q.y,q.z);
+  }
+  g.computeVertexNormals();tintGeo(g,tintFn);
+  return mesh(g,parent,order);
+}
+/* tapered, ribbed glass tube along a curve; tintFn(u around, v along) */
+function tube(parent,pts,r0,r1,tintFn,order){
+  const curve=new THREE.CatmullRomCurve3(pts);
+  if(low){   // 方向累计变化超过阈值才打一个折点，整根连续
+    const lim=+$('bend').value*Math.PI/180,v=[curve.getPoint(0)];
+    let last=curve.getTangent(0);
+    for(let i=1;i<200;i++){
+      const d=curve.getTangent(i/200);
+      if(d.angleTo(last)>lim){v.push(curve.getPoint(i/200));last=d}
+    }
+    v.push(curve.getPoint(1));
+    const sides=5,P=[],U=[],I=[],len=[0];
+    for(let i=1;i<v.length;i++)len.push(len[i-1]+v[i].distanceTo(v[i-1]));
+    let nor=null;
+    v.forEach((c,i)=>{
+      const a=c.clone().sub(v[Math.max(0,i-1)]).normalize();
+      const b=v[Math.min(v.length-1,i+1)].clone().sub(c).normalize();
+      const t=a.add(b).normalize();
+      if(!nor)nor=Math.abs(t.y)<.9?V(0,1,0):V(1,0,0);
+      nor.addScaledVector(t,-nor.dot(t)).normalize();
+      const bi=t.clone().cross(nor),k=len[i]/len[len.length-1],r=(r0+(r1-r0)*k)*1.25;
+      for(let j=0;j<=sides;j++){
+        const th=j/sides*Math.PI*2;
+        const q=c.clone().addScaledVector(nor,Math.cos(th)*r).addScaledVector(bi,Math.sin(th)*r);
+        P.push(q.x,q.y,q.z);U.push(j/sides,k);
+      }
+    });
+    for(let i=0;i<v.length-1;i++)for(let j=0;j<sides;j++){
+      const a=i*(sides+1)+j,b=a+sides+1;I.push(a,a+1,b,b,a+1,b+1);
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));
+    g.setIndex(I);g.computeVertexNormals();tintGeo(g,tintFn);
+    mesh(g,parent,order);
+    return curve;
+  }
+  const seg=low?26:56,rad=low?5:8,frames=curve.computeFrenetFrames(seg,false);
+  const pos=[],nor=[],uvs=[],idx=[];
+  for(let i=0;i<=seg;i++){
+    const t=i/seg,p=curve.getPoint(t),N=frames.normals[i],B=frames.binormals[i];
+    const r=r0+(r1-r0)*t;
+    for(let j=0;j<=rad;j++){
+      const th=j/rad*Math.PI*2,co=Math.cos(th),si=Math.sin(th);
+      const dir=V(0,0,0).addScaledVector(N,co).addScaledVector(B,si);
+      const rib=1+0.07*Math.sin(th*5+t*22);
+      pos.push(p.x+dir.x*r*rib,p.y+dir.y*r*rib,p.z+dir.z*r*rib);
+      nor.push(dir.x,dir.y,dir.z);uvs.push(j/rad,t);
+    }
+  }
+  for(let i=0;i<seg;i++)for(let j=0;j<rad;j++){
+    const a=i*(rad+1)+j,b=a+rad+1;idx.push(a,b,a+1,b,b+1,a+1);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  g.setIndex(idx);tintGeo(g,tintFn);
+  mesh(g,parent,order);
+  return curve;
+}
+const stemTint=(P,pale)=> (u,v)=>{
+  const c=mix(pale?P.stemPale:P.stem,P.edge,v*.35);
+  return [c, pale?.42:.58];
+};
+function ball(parent,pos,r,tintFn,order,squash){
+  const g=new THREE.SphereGeometry(r,low?7:20,low?5:14);
+  tintGeo(g,tintFn);
+  const m=mesh(g,parent,order);
+  m.position.copy(pos);if(squash)m.scale.copy(squash);
+  return m;
+}
+function spriteTexture(){
+  const c=document.createElement('canvas');c.width=c.height=64;
+  const x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.4,'rgba(255,255,255,.55)');
+  gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
+  return new THREE.CanvasTexture(c);
+}
+const sprite=spriteTexture();
+function points(parent,positions,color,size,opacity){
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  const m=new THREE.PointsMaterial({color,size,map:sprite,transparent:true,opacity,
+    depthWrite:false,sizeAttenuation:true});
+  m.userData.own=true;
+  const p=new THREE.Points(g,m);p.renderOrder=6;parent.add(p);return p;
+}
+
+/* ---------- flowers: a few distinct archetypes, far fewer petals each ----------
+   camellia 山茶 broad cupped rings · lily 百合 six long recurved petals
+   bell 风铃 deep trumpet · star 星花 flat pointed star · half 半开 opening bud
+   cluster 小花簇 three mini blooms. Mixed by default so no two neighbours match. */
+const BLOOMS={
+  camellia:{rings:[6,5],len:1.12,width:.60,lift:.26,liftStep:.40,curl:.16,cup:.42,
+    ruffle:.028,point:.35,stamens:16,stH:.30,stR:.20,dome:.15,notch:1},
+  lily:{rings:[6],len:1.40,width:.33,lift:.08,liftStep:0,curl:.44,cup:.20,
+    ruffle:.016,point:.78,stamens:6,stH:.54,stR:.16,dome:.09,notch:0},
+  bell:{rings:[5],len:1.06,width:.58,lift:.98,liftStep:0,curl:.10,cup:.55,
+    ruffle:.018,point:.30,stamens:5,stH:.24,stR:.10,dome:.10,notch:0},
+  star:{rings:[5,5],len:1.24,width:.37,lift:.03,liftStep:.32,curl:.22,cup:.16,
+    ruffle:.013,point:.86,stamens:10,stH:.34,stR:.15,dome:.11,notch:0},
+  half:{rings:[5,4],len:1.02,width:.52,lift:.58,liftStep:.46,curl:.08,cup:.50,
+    ruffle:.022,point:.42,stamens:8,stH:.27,stR:.12,dome:.12,notch:1},
+  cluster:{rings:[5],len:.96,width:.47,lift:.18,liftStep:0,curl:.18,cup:.34,
+    ruffle:.018,point:.52,stamens:7,stH:.30,stR:.14,dome:.12,notch:0}
+};
+let bloomKey='mix';
+function petalTint(P,base,tip,alpha,veins,jitter){
+  return (u,v)=>{
+    let c=mix(base,tip,Math.pow(v,1.25));
+    const vein=.945+.055*Math.sin((u*.5+.5)*veins*Math.PI*2+v*2.2);
+    c.multiplyScalar(vein*jitter);
+    const edge=Math.max(sstep(.74,1,Math.abs(u)),sstep(.91,1,v));
+    c=mix(c,P.edge,edge*.5);
+    let a=alpha*jitter+edge*.26;
+    if(Math.abs(u)<.07)a+=.14*(1-v);            // centre vein catches light
+    return [c,a];
+  };
+}
+function bloom(parent,pos,size,dir,P,type){
+  const sp=BLOOMS[type]||BLOOMS.camellia;
+  const f=new THREE.Group();f.position.copy(pos);
+  f.quaternion.setFromUnitVectors(V(0,1,0),dir.clone().normalize());
+  f.rotateY(R(0,6.3));f.scale.setScalar(size);parent.add(f);
+
+  /* per-flower tone: some pale, some deep, some reverse-gradient */
+  let base=mix(P.base,P.accent,rnd()*.4);
+  let tip=mix(P.tip,P.edge,rnd()*.35);
+  const tone=rnd();
+  if(tone<.28){base=mix(base,col('#ffffff'),.45);tip=mix(tip,P.edge,.45)}
+  else if(tone>.74){tip=mix(tip,P.berry,.38);base=mix(base,P.accent,.25)}
+  if((type==='lily'||type==='star')&&rnd()<.35){const t=base;base=tip;tip=t}
+  const veins=Math.round(6+sp.width*12+R(-1.5,1.5));
+
+  /* sepals cupping the bloom from behind */
+  const sepals=4+Math.floor(rnd()*3);
+  for(let k=0;k<sepals;k++){
+    const a=k/sepals*Math.PI*2+R(-.18,.18),len=sp.len*R(.40,.58);
+    surface(f,(u,v)=>{
+      const w=len*.30*Math.sin(Math.PI*Math.min(v*.9+.05,1));
+      const rr=v*len,x=Math.cos(-.55)*rr,y=Math.sin(-.55)*rr+u*u*w*.5-v*v*.12;
+      return V(x*Math.cos(a)-u*w*Math.sin(a),y,x*Math.sin(a)+u*w*Math.cos(a));
+    },(u,v)=>[mix(P.leafA,P.stem,v),.38],8,10,2);
+  }
+
+  const len0=sp.len*R(.90,1.12),width0=sp.width*R(.88,1.12);
+  const lift0=sp.lift+R(-.12,.12),curl=sp.curl*R(.75,1.3);
+  sp.rings.forEach((ringCount,l)=>{
+    let count=ringCount+(rnd()<.22?(rnd()<.5?-1:1):0);
+    count=Math.max(4,count);
+    const len=len0*(l? .70:1),lift=lift0+l*sp.liftStep;
+    const phase=R(0,6.3),freq=R(2.6,4.2),amp=sp.ruffle*R(.6,1.4);
+    const ringRot=l*(Math.PI/count)+R(-.2,.2);
+    for(let k=0;k<count;k++){
+      const a=k/count*Math.PI*2+ringRot+R(-.11,.11);
+      const pl=len*R(.86,1.14),plift=lift+R(-.11,.11);
+      const pw=width0*R(.88,1.12),jitter=R(.93,1.07);
+      surface(f,(u,v)=>{
+        let w=pl*pw*Math.pow(Math.sin(Math.PI*clamp(v*(.82+sp.point*.12)+.04,0,1)),
+          .65+sp.point*.5);
+        w*=1-Math.pow(v,6)*(.25+sp.point*.55);           // tip, pointed by type
+        if(sp.notch)w*=1-.38*Math.exp(-u*u/.03)*sstep(.78,1,v); // notched tip
+        const rr=v*pl*(1+.04*Math.sin(u*freq+phase)*v*v*v);
+        const x=Math.cos(plift)*rr;
+        const y=Math.sin(plift)*rr
+          +u*u*w*sp.cup                                  // cup across the width
+          +(1-Math.abs(u))*.03*Math.sin(Math.PI*v)       // centre ridge
+          +Math.sin(u*freq+phase)*amp*v*v                // gentle ruffle
+          -Math.pow(v,3)*pl*curl;                        // tip curls back
+        const th=u*w;
+        return V(x*Math.cos(a)-th*Math.sin(a),y,x*Math.sin(a)+th*Math.cos(a));
+      },petalTint(P,base,tip,.40+l*.07,veins,jitter),14,15,3+l);
+    }
+  });
+
+  /* heart: dome + filaments + anthers, sized by type */
+  ball(f,V(0,.09,0),sp.dome,(u,v)=>[mix(P.gold,P.accent,v*.8),.85],7,V(1,.72,1));
+  const linePos=[],antherPos=[];
+  const stamens=Math.max(4,sp.stamens+Math.floor(R(-2,3)));
+  for(let i=0;i<stamens;i++){
+    const a=i/stamens*Math.PI*2+R(-.25,.25),r=sp.stR*R(.6,1.25),h=sp.stH*R(.75,1.3);
+    const tipP=V(Math.cos(a)*r,h,Math.sin(a)*r);
+    linePos.push(0,.11,0,tipP.x,tipP.y,tipP.z);
+    antherPos.push(tipP.x,tipP.y,tipP.z);
+  }
+  const lg=new THREE.BufferGeometry();
+  lg.setAttribute('position',new THREE.Float32BufferAttribute(linePos,3));
+  const lm=new THREE.LineBasicMaterial({color:P.gold,transparent:true,opacity:.72});
+  lm.userData.own=true;
+  const lines=new THREE.LineSegments(lg,lm);lines.renderOrder=7;f.add(lines);
+  points(f,antherPos,P.gold,type==='lily'?.115:.082,.95);
+  return f;
+}
+/* 花朝向的仰角限制在 0°~35°：不朝天，也不低头 */
+function aim(d){
+  const h=Math.hypot(d.x,d.z)||1e-3,el=clamp(Math.atan2(d.y,h),0,35*Math.PI/180);
+  return V(d.x/h*Math.cos(el),Math.sin(el),(d.z/h||1)*Math.cos(el));
+}
+function flower(parent,pos,size,dir,P,type){
+  dir=aim(dir);
+  if(type!=='cluster')return bloom(parent,pos,size,dir,P,type);
+  const g=new THREE.Group();g.position.copy(pos);
+  g.quaternion.setFromUnitVectors(V(0,1,0),dir.clone().normalize());
+  g.scale.setScalar(size);parent.add(g);
+  bloom(g,V(0,.30,0),.58,V(R(-.2,.2),1,R(-.2,.2)),P,'cluster');
+  bloom(g,V(-.46,-.02,.20),.46,V(-.4,.9,.15),P,'cluster');
+  bloom(g,V(.46,-.06,-.14),.42,V(.4,.9,-.15),P,'cluster');
+  return g;
+}
+
+/* ---------- leaf / fern / bud / berries / tendril ---------- */
+function leaf(parent,pos,dir,len,P,alpha){
+  const g=new THREE.Group();g.position.copy(pos);
+  g.quaternion.setFromUnitVectors(V(0,1,0),dir.clone().normalize());
+  g.rotateY(R(0,6.3));parent.add(g);
+  const twist=R(-.7,.7),arch=R(.10,.30);
+  surface(g,(u,v)=>{
+    let w=Math.sin(Math.PI*Math.pow(v,.82))*len*.30*(1-v*.22);
+    w*=1+.05*Math.sin(v*46);                             // faint serration
+    const x=u*w, y=v*len;
+    const z=Math.abs(u)*w*.55                            // V-fold along centre vein
+      +Math.sin(Math.PI*v)*len*.06 - v*v*len*arch
+      +u*twist*v*len*.16;
+    return V(x,y,z);
+  },(u,v)=>{
+    let c=mix(P.leafA,P.leafB,v);
+    c.multiplyScalar(.92+.08*Math.sin((v*15-Math.abs(u)*3.2)*Math.PI)); // diagonal veins
+    const edge=sstep(.78,1,Math.abs(u));
+    c=mix(c,P.leafB,edge*.5);
+    let a=(alpha||.31)+edge*.22;
+    if(Math.abs(u)<.055)a+=.28;                          // centre vein
+    return [c,a];
+  },10,16,2);
+  return g;
+}
+function fern(parent,pos,dir,len,P){
+  const g=new THREE.Group();g.position.copy(pos);
+  g.quaternion.setFromUnitVectors(V(0,1,0),dir.clone().normalize());
+  g.rotateY(R(0,6.3));parent.add(g);
+  const bend=R(.25,.5),pts=[];
+  for(let i=0;i<=5;i++){const t=i/5;pts.push(V(0,t*len,-bend*t*t*len))}
+  tube(g,pts,.016,.005,stemTint(P,true),1);
+  const pairs=9;
+  for(let i=1;i<=pairs;i++){
+    const t=i/(pairs+1),base=V(0,t*len,-bend*t*t*len);
+    const ll=len*.34*Math.sin(Math.PI*(.15+t*.75))*(1-t*.35);
+    for(const s of[-1,1]){
+      leaf(g,base,V(s*.92,.38,-bend*t*.6),ll,P,.29);
+    }
+  }
+  leaf(g,V(0,len,-bend*len),V(0,1,-bend),len*.22,P,.29);
+}
+function bud(parent,pos,dir,size,P){
+  const g=new THREE.Group();g.position.copy(pos);
+  g.quaternion.setFromUnitVectors(V(0,1,0),dir.clone().normalize());
+  g.scale.setScalar(size);parent.add(g);
+  const base=mix(P.base,P.accent,rnd()*.3);
+  const bg=new THREE.SphereGeometry(.34,low?8:20,low?6:14),bp=bg.attributes.position;
+  for(let i=0;i<bp.count;i++){
+    const y=bp.getY(i),t=(y/.34+1)/2;
+    const f=(.62+.55*Math.sin(Math.PI*clamp(t*.92+.04,0,1)))*(1-t*t*.38);
+    bp.setXYZ(i,bp.getX(i)*f,y*1.5,bp.getZ(i)*f);
+  }
+  bg.computeVertexNormals();
+  tintGeo(bg,(u,v)=>{
+    const stripe=.84+.16*Math.sin((u*.5+.5)*Math.PI*10);
+    const c=mix(P.leafA,base,sstep(.15,.75,v)).multiplyScalar(stripe);
+    return [c,.50];
+  });
+  const bm=mesh(bg,g,3);bm.position.set(0,.30,0);
+  for(let k=0;k<4;k++){
+    const a=k/4*Math.PI*2+R(-.2,.2);
+    leaf(g,V(Math.cos(a)*.10,0,Math.sin(a)*.10),
+      V(Math.cos(a)*.75,.85,Math.sin(a)*.75),.55,P,.42);
+  }
+}
+function berries(parent,pos,P){
+  const drop=R(.55,.95),sway=R(-.25,.25);
+  const end=pos.clone().add(V(sway,-drop,R(-.15,.15)));
+  tube(parent,[pos,pos.clone().lerp(end,.5).add(V(sway*.3,0,0)),end],
+    .014,.006,stemTint(P,true),1);
+  const count=6+Math.floor(rnd()*5);
+  for(let i=0;i<count;i++){
+    const t=i/(count-1),c=pos.clone().lerp(end,t);
+    const a=R(0,6.3),off=(1-t)*.16+R(0,.05);
+    const p=c.add(V(Math.cos(a)*off,R(-.04,.04),Math.sin(a)*off));
+    ball(parent,p,R(.065,.125)*(1-t*.25),(u,v)=>[mix(P.berry,P.edge,v*.45),.62],4);
+  }
+}
+function tendril(parent,start,P,withLeaf){
+  const th=R(0,6.3),L=R(.4,1.35),pts=[];
+  const d=V(Math.cos(th),R(-.5,.85),Math.sin(th)).normalize();
+  const p=V(-Math.sin(th),0,Math.cos(th)),q=d.clone().cross(p);
+  const turns=R(6,26),rad=R(.05,.30),hand=rnd()<.5?1:-1;
+  const startT=R(0,.5),sag=R(-.45,.45),wob=R(0,.13),ph=R(0,6.3),pw=R(1,2.4);
+  for(let j=0;j<=56;j++){
+    const t=j/56,k=Math.max(0,(t-startT)/(1-startT));
+    const a=Math.pow(k,pw)*turns,r=rad*(1-k*.78)*Math.min(k*4,1);
+    pts.push(start.clone().addScaledVector(d,t*L*(1-k*.3))
+      .addScaledVector(p,hand*Math.sin(a)*r+Math.sin(t*7+ph)*wob*t)
+      .addScaledVector(q,(1-Math.cos(a))*r).add(V(0,sag*t*t,0)));
+  }
+  tube(parent,pts,R(.006,.011),.003,stemTint(P,true),1);
+  if(withLeaf)leaf(parent,pts[pts.length-1],d.clone().add(V(0,.5,0)),R(.3,.5),P,.34);
+}
+
+/* ---------- glitter: sequins on the petals, a few turn into cross stars ---------- */
+const glit=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+  uniforms:{time:mat.uniforms.time,px:{value:1000},size:{value:1},speed:{value:1}},
+  vertexShader:`attribute float sd;uniform float time,px,size,speed;varying float f,st,s;
+    void main(){vec4 m=modelViewMatrix*vec4(position,1.);
+      vec3 n=normalize(normalMatrix*(fract(sd*vec3(17.,59.,113.))-.5));
+      f=pow(.5+.5*sin(time*speed*(1.5+sd*2.)+sd*90.+n.x*9.+n.y*7.),6.);
+      st=step(.985,sd);s=sd;
+      float w=mix(.028+.03*fract(sd*31.),.17*f,st)*size;
+      gl_PointSize=w*px/-m.z;gl_Position=projectionMatrix*m;}`,
+  fragmentShader:`varying float f,st,s;
+    void main(){vec2 q=gl_PointCoord*2.-1.;
+      vec3 hue=.62+.38*cos(6.283*(s*7.+f*.5+vec3(0.,.33,.67)));
+      float a;vec3 c;
+      if(st>.5){
+        float cross_=max(exp(-abs(q.x)*22.)*(1.-abs(q.y)),exp(-abs(q.y)*22.)*(1.-abs(q.x)));
+        float core=exp(-dot(q,q)*60.);
+        a=clamp(cross_+core,0.,1.)*f;c=mix(hue*.85,vec3(1.),core);
+      }else{
+        float t=s*40.;vec2 p=mat2(cos(t),sin(t),-sin(t),cos(t))*q;
+        float d=abs(p.x)*1.5+abs(p.y);
+        a=(1.-smoothstep(.85,1.,d))*(.55+.45*f);c=mix(hue*.82,vec3(1.),f*.75);
+      }
+      if(a<.02)discard;gl_FragColor=vec4(c,a);}`});
+function addGlitter(seed){
+  const n=+$('gNum').value;if(!n)return;
+  const keep=vine.rotation.clone();vine.rotation.set(0,0,0);vine.updateMatrixWorld(true);
+  const petals=[];
+  vine.traverse(o=>{if(o.isMesh&&(o.renderOrder===3||o.renderOrder===4))petals.push(o)});
+  const r=rng((seed^0x51ed270b)>>>0),pos=[],sd=[],a=V(0,0,0),b=a.clone(),c=a.clone();
+  for(let i=0;i<n&&petals.length;i++){
+    const m=petals[Math.floor(r()*petals.length)],g=m.geometry,at=g.attributes.position,ix=g.index;
+    const k=Math.floor(r()*(ix?ix.count:at.count)/3)*3,id=j=>ix?ix.getX(k+j):k+j;
+    a.fromBufferAttribute(at,id(0));b.fromBufferAttribute(at,id(1));c.fromBufferAttribute(at,id(2));
+    let u=r(),v=r();if(u+v>1){u=1-u;v=1-v}
+    a.fromBufferAttribute(at,id(0));b.fromBufferAttribute(at,id(1)).sub(a);c.fromBufferAttribute(at,id(2)).sub(a);
+    a.addScaledVector(b,u).addScaledVector(c,v).applyMatrix4(m.matrixWorld);
+    pos.push(a.x,a.y,a.z);sd.push(r());
+  }
+  vine.rotation.copy(keep);
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('sd',new THREE.Float32BufferAttribute(sd,1));
+  const pts=new THREE.Points(g,glit);pts.renderOrder=8;pts.frustumCulled=false;
+  const sz=new THREE.Vector2();
+  pts.onBeforeRender=()=>{renderer.getDrawingBufferSize(sz);glit.uniforms.px.value=sz.y/(2*Math.tan(camera.fov*Math.PI/360))};
+  vine.add(pts);
+}
+
+/* ---------- grow one plant from a seed ---------- */
+function disposeGroup(g){
+  g.children.slice().forEach(function drop(o){
+    o.children.slice().forEach(drop);
+    if(o.geometry)o.geometry.dispose();
+    if(o.material&&o.material.userData.own)o.material.dispose();
+    if(o.parent)o.parent.remove(o);
+  });
+}
+function grow(seed){
+  disposeGroup(vine);disposeGroup(dustGroup);
+  const P=pal(),lush=+$('lush').value,tw=+$('twist').value;
+  const num=+$('num').value;
+
+  /* structure stream: same seed + twist + flower count = same skeleton */
+  rnd=rng(seed);
+  const main=[],phase=R(0,6.3),bend=R(.8,1.2)*tw*1.7,freq=.6+tw*1.3;
+  for(let i=0;i<=6;i++)
+    main.push(V(Math.sin(i*freq+phase)*bend+R(-.18,.18)*tw,
+      -3.3+i*1.03,Math.cos(i*freq+phase)*bend*.6+R(-.35,.35)*tw));
+  const stem=tube(vine,main,.052,.020,stemTint(P,false),1);
+  ball(vine,main[0],.075,(u,v)=>[P.stem,.6],1);
+
+  const deck=['camellia','lily','bell','star','half','cluster'];
+  for(let i=deck.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));
+    [deck[i],deck[j]]=[deck[j],deck[i]]}
+  const heroType=bloomKey!=='mix'?bloomKey:pick(['camellia','lily','star']);
+  if(deck[0]===heroType)deck.push(deck.shift());
+  const heroSize=R(.88,1.04),placed=[{p:main[6],r:heroSize}];
+  flower(vine,main[6],heroSize,V(R(-.55,.55),R(.55,1),R(.25,1)),P,heroType);
+  const anchors={stem,branchMids:[],nodes:[]};
+  const count=num-1,turn=R(0,6.3);
+  for(let i=0;i<count;i++){
+    let size=R(.44,.9),best=null;
+    const gap=+$('gap').value;
+    for(let k=0;k<40;k++){            // 试 40 个位置，挑离别的花够远的
+      const t=clamp(.38+.52*(i+.5)/count+R(-.12,.12),.38,.9),s=stem.getPoint(t);
+      const th=turn+i*2.4+R(-1,1),h=V(Math.cos(th),0,Math.sin(th));
+      const end=s.clone().addScaledVector(h,R(.7,1.9)).add(V(0,R(-.05,.6),0));
+      let score=9;
+      for(const o of placed){
+        const d=Math.hypot(end.x-o.p.x,end.y-o.p.y,(end.z-o.p.z)*.5);   // 正面看更要分开
+        score=Math.min(score,d/((size+o.r)*1.15));
+      }
+      if(!best||score>best.score)best={s,h,end,score};
+      if(score>=gap)break;
+    }
+    const {s,h,end}=best;
+    if(best.score<gap)size*=clamp(best.score/gap,.6,1);   // 实在挤就开小一点
+    placed.push({p:end,r:size});
+    const mid=s.clone().lerp(end,.5).add(V(0,R(.15,.5),R(-.2,.2)));
+    tube(vine,[s,mid,end],.030,.013,stemTint(P,false),1);
+    ball(vine,s,.045,(u,v)=>[mix(P.stem,P.edge,.4),.6],1);
+    const type=bloomKey!=='mix'?bloomKey:deck[i%deck.length];
+    flower(vine,end,size,h.clone().add(V(R(-.3,.3),R(-.15,.9),R(-.3,.3))),P,type);
+    anchors.branchMids.push(mid);anchors.nodes.push(s);
+  }
+
+  /* decoration stream: lushness never reshapes the skeleton */
+  rnd=rng((seed^0x9e3779b9)>>>0);
+
+  /* companion vine spiralling around the main stem */
+  const spiral=[],turns=R(2.2,3.4),sph=R(0,6.3);
+  for(let i=0;i<=40;i++){
+    const t=i/40,p=stem.getPoint(t),a=sph+t*turns*Math.PI*2;
+    spiral.push(p.clone().add(V(Math.cos(a)*.20,0,Math.sin(a)*.20)));
+  }
+  tube(vine,spiral,.016,.007,stemTint(P,true),1);
+  const spiralLeaves=Math.round(3+lush*7);
+  for(let i=0;i<spiralLeaves;i++){
+    const p=spiral[Math.floor(R(4,38))],a=R(0,6.3);
+    leaf(vine,p,V(Math.cos(a),R(.1,.7),Math.sin(a)),R(.45,.8),P,.34);
+  }
+
+  /* leaves along the stem + pairs on branches */
+  const stemLeaves=Math.round(5+lush*13);
+  for(let i=0;i<stemLeaves;i++){
+    const t=R(.04,.92),p=stem.getPoint(t),a=R(0,6.3);
+    const dir=V(Math.cos(a),R(-.15,.65),Math.sin(a));
+    const base=p.clone().addScaledVector(dir,.16);
+    tube(vine,[p,base],.012,.007,stemTint(P,true),1);
+    leaf(vine,base,dir,R(.65,1.25)*(0.7+0.5*Math.sin(Math.PI*t)),P,.36);
+  }
+  for(const mid of anchors.branchMids){
+    if(rnd()<.35+lush*.6){
+      const a=R(0,6.3);
+      leaf(vine,mid,V(Math.cos(a),R(.2,.8),Math.sin(a)),R(.5,.9),P,.36);
+      if(rnd()<lush*.7)
+        leaf(vine,mid,V(Math.cos(a+2.6),R(.1,.6),Math.sin(a+2.6)),R(.4,.7),P,.34);
+    }
+  }
+
+  /* buds + berry clusters on short side stems */
+  const budCount=Math.round(1+lush*3),berryCount=Math.round(lush*3.4);
+  for(let i=0;i<budCount;i++){
+    const p=stem.getPoint(R(.35,.95)),a=R(0,6.3);
+    const dir=V(Math.cos(a),R(.4,1),Math.sin(a)).normalize();
+    const end=p.clone().addScaledVector(dir,R(.4,.75));
+    tube(vine,[p,p.clone().lerp(end,.5).add(V(0,.08,0)),end],.016,.008,stemTint(P,true),1);
+    bud(vine,end,dir,R(.55,.85),P);
+  }
+  for(let i=0;i<berryCount;i++){
+    const src=anchors.branchMids.length&&rnd()<.6
+      ?pick(anchors.branchMids):stem.getPoint(R(.15,.8));
+    berries(vine,src,P);
+  }
+
+  /* tendrils, thorns, dew */
+  const tendrilCount=Math.round(4+lush*9);
+  for(let i=0;i<tendrilCount;i++)
+    tendril(vine,stem.getPoint(R(.06,.95)),P,rnd()<.3);
+  const thornCount=0;
+  for(let i=0;i<thornCount;i++){
+    const p=stem.getPoint(R(.05,.9)),a=R(0,6.3);
+    const g=new THREE.ConeGeometry(.028,R(.12,.22),low?5:9);
+    tintGeo(g,(u,v)=>[mix(P.edge,P.base,v),.5]);
+    const m=mesh(g,vine,1);
+    m.position.copy(p).add(V(Math.cos(a)*.05,0,Math.sin(a)*.05));
+    m.quaternion.setFromUnitVectors(V(0,1,0),
+      V(Math.cos(a),R(-.7,-.2),Math.sin(a)).normalize());
+  }
+  const dewCount=0;
+  for(let i=0;i<dewCount;i++){
+    const p=stem.getPoint(R(.05,.97)),a=R(0,6.3);
+    ball(vine,p.clone().add(V(Math.cos(a)*.055,R(-.03,.03),Math.sin(a)*.055)),
+      R(.028,.058),(u,v)=>[mix(col('#ffffff'),P.edge,.35),.55],5);
+  }
+
+  /* base: ferns + grass blades ground the composition */
+  const base=main[0];
+  const fernCount=2+Math.round(lush*2);
+  for(let i=0;i<fernCount;i++){
+    const a=i/fernCount*Math.PI*2+R(-.4,.4);
+    fern(vine,base.clone().add(V(Math.cos(a)*.12,-.05,Math.sin(a)*.12)),
+      V(Math.cos(a)*R(.5,.9),1,Math.sin(a)*R(.5,.9)),R(1.0,1.6),P);
+  }
+  const grass=Math.round(2+lush*10);
+  for(let i=0;i<grass;i++){
+    const a=R(0,6.3),r=R(.05,.5);
+    leaf(vine,base.clone().add(V(Math.cos(a)*r,-.08,Math.sin(a)*r)),
+      V(Math.cos(a)*R(.25,.7),1,Math.sin(a)*R(.25,.7)),R(.7,1.4),P,.25);
+  }
+
+  /* floating glass dust, drifts against the drag for parallax */
+  const dust=[],dustN=Math.round(60+lush*150);
+  for(let i=0;i<dustN;i++)
+    dust.push(R(-3.4,3.4),R(-3.6,3.8),R(-2.2,1.6));
+  
+  const sparkle=[];
+  for(let i=0;i<Math.round(dustN*.22);i++)
+    sparkle.push(R(-3,3),R(-3.4,3.6),R(-1.6,1.8));
+  
+
+  addGlitter(seed);
+  syncURL(seed);
+  document.body.dataset.seed=seed;
+}
+
+/* ---------- state, URL, controls ---------- */
+function currentSeed(){return (parseInt(input.value,10)||0)>>>0}
+function syncURL(seed){
+  const q=new URLSearchParams({seed,palette:paletteKey,
+    num:$('num').value,twist:$('twist').value,lush:$('lush').value});
+  if(low)q.set('low','1');
+  if(bloomKey!=='mix')q.set('bloom',bloomKey);
+  try{history.replaceState(null,'','?'+q.toString())}catch(e){}
+}
+const set=s=>{input.value=s;grow(s)};
+input.onchange=()=>set(currentSeed());
+$('rand').onclick=()=>set(Math.floor(Math.random()*1e6));
+for(const id of['num','twist','lush','bend','gap'])
+  $(id).oninput=()=>grow(currentSeed());
+$('iri').oninput=e=>{mat.uniforms.iri.value=+e.target.value};
+$('candy').onchange=e=>{mat.uniforms.candy.value=+e.target.checked};
+for(const id of['cSize','cStr'])$(id).oninput=e=>{mat.uniforms[id].value=+e.target.value};
+$('gNum').oninput=()=>grow(currentSeed());
+$('gSize').oninput=e=>{glit.uniforms.size.value=+e.target.value};
+$('gSpeed').oninput=e=>{glit.uniforms.speed.value=+e.target.value};
+$('low').onchange=e=>{low=e.target.checked;mat.uniforms.low.value=+low;grow(currentSeed())};
+$('bloom').onchange=e=>{bloomKey=e.target.value;grow(currentSeed())};
+
+const palBox=$('palettes');
+for(const key in PALETTES){
+  const p=PALETTES[key],b=document.createElement('button');
+  b.type='button';b.className='swatch';b.title=p.name;b.setAttribute('aria-label','Palette '+p.name);
+  b.style.background=`linear-gradient(135deg,${p.base} 0%,${p.tip} 100%)`;
+  b.setAttribute('aria-pressed',String(key===paletteKey));
+  b.onclick=()=>{paletteKey=key;
+    palBox.querySelectorAll('.swatch').forEach(x=>x.setAttribute('aria-pressed','false'));
+    b.setAttribute('aria-pressed','true');grow(currentSeed())};
+  palBox.appendChild(b);
+}
+
+function applyCustom(){
+  const c=id=>new THREE.Color($(id).value),base=c('cBase'),tip=c('cTip'),leaf=c('cLeaf');
+  const w=col('#ffffff'),k=col('#000000'),hex=x=>'#'+x.getHexString();
+  Object.assign(PALETTES.custom,{base:hex(base),tip:hex(tip),edge:hex(mix(tip,w,.45)),
+    accent:hex(mix(base,tip,.3)),leafA:hex(leaf),leafB:hex(mix(leaf,w,.5)),
+    stem:hex(mix(leaf,k,.25)),stemPale:hex(mix(leaf,w,.3)),
+    gold:hex(mix(base,col('#ffc04d'),.6)),berry:hex(mix(tip,k,.2))});
+  const b=palBox.children[0];
+  b.style.background=`linear-gradient(135deg,${hex(base)},${hex(tip)})`;
+  b.click();
+}
+for(const id of['cBase','cTip','cLeaf'])$(id).oninput=applyCustom;
+
+/* ---------- drag rotate (same feel as before) + inertia + idle sway + zoom ---------- */
+let rx=0,ry=0,vx=0,vy=0,zoom=1,drag=null,lastTouch=0;
+const pointers=new Map();let pinchDist=0;
+stage.onpointerdown=e=>{
+  pointers.set(e.pointerId,[e.clientX,e.clientY]);
+  stage.setPointerCapture(e.pointerId);
+  if(pointers.size===1)drag=[e.clientX,e.clientY];
+  if(pointers.size===2){
+    const [a,b]=[...pointers.values()];
+    pinchDist=Math.hypot(a[0]-b[0],a[1]-b[1]);drag=null;
+  }
+  vx=vy=0;lastTouch=performance.now();
+};
+function endPointer(e){
+  pointers.delete(e.pointerId);
+  if(pointers.size<2)pinchDist=0;
+  if(pointers.size===0)drag=null;
+  lastTouch=performance.now();
+}
+stage.onpointerup=endPointer;stage.onpointercancel=endPointer;
+stage.onpointermove=e=>{
+  if(!pointers.has(e.pointerId))return;
+  pointers.set(e.pointerId,[e.clientX,e.clientY]);
+  lastTouch=performance.now();
+  if(pointers.size===2&&pinchDist){
+    const [a,b]=[...pointers.values()];
+    const d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    zoom=clamp(zoom*d/pinchDist,.62,1.7);pinchDist=d;resize();return;
+  }
+  if(!drag)return;
+  const dx=e.clientX-drag[0],dy=e.clientY-drag[1];
+  ry+=dx*.008;rx=clamp(rx+dy*.005,-.85,.85);
+  vy=dx*.008;vx=dy*.005;
+  drag=[e.clientX,e.clientY];
+};
+stage.addEventListener('wheel',e=>{
+  e.preventDefault();
+  zoom=clamp(zoom*(e.deltaY<0?1.07:.93),.62,1.7);resize();
+},{passive:false});
+
+function resize(){
+  const w=stage.clientWidth,h=stage.clientHeight;
+  if(!w||!h)return;
+  renderer.setSize(w,h);camera.aspect=w/h;
+  camera.position.set(0,.15,Math.max(13,9.5/camera.aspect)/zoom);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize);
+
+/* ---------- export: composite the studio backdrop + plant at 1600x2000 ---------- */
+$('save').onclick=()=>{
+  const W=1600,H=2000,c=document.createElement('canvas');
+  c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const pw=stage.clientWidth,ph=stage.clientHeight;
+  renderer.setSize(W,H,false);camera.aspect=W/H;
+  camera.position.set(0,.15,Math.max(13,9.5/camera.aspect)/zoom);
+  camera.updateProjectionMatrix();
+  renderer.render(scene,camera);
+  x.drawImage(renderer.domElement,0,0,W,H);
+  renderer.setSize(pw,ph);resize();
+  const a=document.createElement('a');
+  a.download='glass-vine-'+currentSeed()+'.png';
+  a.href=c.toDataURL('image/png');a.click();
+};
+
+/* ---------- init from URL (shareable seed / palette / sliders) ---------- */
+const q=new URLSearchParams(location.search);
+if(q.get('palette')&&PALETTES[q.get('palette')]){
+  paletteKey=q.get('palette');
+  palBox.querySelectorAll('.swatch').forEach((x,i)=>
+    x.setAttribute('aria-pressed',String(Object.keys(PALETTES)[i]===paletteKey)));
+}
+for(const id of['num','twist','lush'])if(q.get(id))$(id).value=q.get(id);
+if(q.get('bloom')&&BLOOMS[q.get('bloom')]){bloomKey=q.get('bloom');$('bloom').value=bloomKey}
+if(q.get('low')==='1'){low=true;$('low').checked=true;mat.uniforms.low.value=1}
+resize();
+set(q.get('seed')!==null?(parseInt(q.get('seed'),10)||0)>>>0:666);
+
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const shadow=$('shadow');
+let frames=0;
+renderer.setAnimationLoop(ms=>{
+  mat.uniforms.time.value=ms*.001;
+  if(!drag&&pointers.size===0){
+    ry+=vy;rx=clamp(rx+vx,-.85,.85);vy*=.94;vx*=.94;
+  }
+  const idle=still?0:sstep(1200,3200,performance.now()-lastTouch);
+  const sway=Math.sin(ms*.0003)*.55*idle;
+  vine.rotation.set(rx+Math.sin(ms*.00022)*.05*idle,ry+sway,0);
+  dustGroup.rotation.y=(ry+sway)*.35;
+  dustGroup.position.y=still?0:Math.sin(ms*.0004)*.07;
+  shadow.style.transform=`translateX(-50%) scaleX(${.82+.18*Math.abs(Math.cos(ry+sway))})`;
+  shadow.style.opacity=String(.75+.25*Math.abs(Math.cos(ry+sway)));
+  renderer.render(scene,camera);
+  if(++frames===3){
+    document.body.dataset.meshes=String(renderer.info.render.calls);
+    document.body.dataset.triangles=String(renderer.info.render.triangles);
+  }
+});
+}
+
+/* ---------- presets + collapsible panel ---------- */
+(()=>{
+  const ui=$('ui'),more=document.createElement('details'),box=document.createElement('div');
+  more.style.cssText='flex-basis:100%;text-align:center';
+  box.style.cssText='display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;max-height:34vh;overflow:auto;padding-top:10px';
+  more.innerHTML='<summary style="cursor:pointer">Fine-tune</summary>';
+  [...ui.children].forEach(el=>{
+    if(!(el.matches('button,#seed,#palettes,label[for=seed]')||el.querySelector('#seed')))box.appendChild(el);
+  });
+  more.appendChild(box);
+  const PRESETS={'Clear glass':{candy:false,iri:.35,gNum:0},
+    'Candy':{candy:true,iri:.65,cSize:1.8,cStr:.7,gNum:0},
+    'Glitter':{candy:false,iri:.4,gNum:2000,gSize:1,gSpeed:.8}};
+  const btns=[];
+  const use=name=>{
+    for(const [id,v] of Object.entries(PRESETS[name])){
+      const el=$(id),box_=el.type==='checkbox';
+      if(box_)el.checked=v;else el.value=v;
+      (box_?el.onchange:el.oninput)({target:el});
+    }
+    btns.forEach(b=>{const on=b.textContent===name;b.style.background=on?'#ece9ff':'#fff';b.setAttribute('aria-pressed',on)});
+  };
+  for(const name in PRESETS){
+    const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>use(name);
+    btns.push(b);ui.appendChild(b);
+  }
+  ui.appendChild(more);
+  more.ontoggle=()=>dispatchEvent(new Event('resize'));
+  use('Clear glass');
+})();
+</script>
+</body>
+</html>

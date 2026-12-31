@@ -104,6 +104,9 @@ export const ui = {
     'tools.intro': 'Small interactive tools and visual experiments I have made.',
     'tools.back': 'Back to tools',
     'tools.openDemo': 'Open demo in a new tab',
+    'tools.license.title': 'License & usage',
+    'tools.license.text':
+      'These tools are provided for personal use only. You may use them freely for your own projects, but please do not redistribute, resell, or use them commercially, and do not use their output for commercial purposes without permission.',
 
     // -- Blog ----------------------------------------------------------------
     'blog.title': 'Writing',
@@ -265,6 +268,9 @@ export const ui = {
     'tools.intro': '我制作的一些交互式小工具与视觉实验。',
     'tools.back': '返回工具列表',
     'tools.openDemo': '在新标签页打开演示',
+    'tools.license.title': '授权与使用条款',
+    'tools.license.text':
+      '这些工具仅供个人使用。你可以自由地将它们用于自己的项目，但未经许可请勿二次分发、转售或用于商业用途，也不要将生成的作品用于商业目的。',
 
     // -- 文章 ----------------------------------------------------------------
     'blog.title': '文章',

@@ -74,6 +74,11 @@ const structuredData = {
         </aside>
       )}
 
+      <aside class="license" aria-label={t(lang, 'tools.license.title')}>
+        <h2>{t(lang, 'tools.license.title')}</h2>
+        <p>{t(lang, 'tools.license.text')}</p>
+      </aside>
+
       <section class="section prose">
         <slot />
       </section>
@@ -117,5 +122,24 @@ const structuredData = {
   .promo-cta {
     flex-shrink: 0;
     white-space: nowrap;
+  }
+
+  .license {
+    margin-block: var(--sp-5) var(--sp-6);
+    padding: var(--sp-4) var(--sp-5);
+    border: var(--border);
+    background: var(--surface);
+    box-shadow: 3px 3px 0 var(--shadow);
+  }
+
+  .license h2 {
+    margin: 0 0 var(--sp-1);
+    font-size: var(--text-md);
+  }
+
+  .license p {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: var(--text-sm);
   }
 </style>
